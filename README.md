@@ -1,6 +1,6 @@
 # CloudWatch Helper
 
-A Claude Code plugin for CloudWatch log analysis and troubleshooting, designed for application developers.
+A self-contained Claude Code plugin for CloudWatch log analysis and troubleshooting. Includes both the plugin components (skills, commands, agents) and the MCP server for AWS CloudWatch access.
 
 ## Features
 
@@ -8,27 +8,84 @@ A Claude Code plugin for CloudWatch log analysis and troubleshooting, designed f
 - **Error Discovery**: Scan log groups for recent errors with severity breakdown
 - **Autonomous Troubleshooting**: Agent that investigates issues when you mention errors or logs
 - **Error Pattern Knowledge**: Comprehensive reference of common AWS error patterns and resolutions
+- **Bundled MCP Server**: No external dependencies - MCP server is included
 
 ## Prerequisites
 
-This plugin requires the `cloudwatch-troubleshooter` MCP server to be configured with access to your AWS CloudWatch logs. The MCP server provides:
-- `list_log_groups` - List available CloudWatch log groups
-- `read_logs` - Read and analyze logs with automatic error detection
+- **Python 3.10+** (required by the MCP server)
+- **uv** - Python package manager ([installation guide](https://docs.astral.sh/uv/))
+- **AWS Credentials** configured via:
+  - AWS CLI (`aws configure`)
+  - Environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`)
+  - `~/.aws/credentials` file
+- **IAM Permissions**:
+  - `logs:DescribeLogGroups`
+  - `logs:FilterLogEvents`
+  - `sts:GetCallerIdentity` (for connection testing)
 
 ## Installation
 
+### Step 1: Clone/Copy the Plugin
+
 ```bash
-# Option 1: Test with --plugin-dir flag
-claude --plugin-dir /path/to/cloudwatch-helper
+# Option A: Clone to a location
+git clone <repo-url> /path/to/cloudwatch-helper
 
-# Option 2: Symlink to local plugins
-ln -s /path/to/cloudwatch-helper ~/.claude/plugins/cloudwatch-helper
-
-# Option 3: Copy to project
-cp -r cloudwatch-helper /your-project/.claude-plugin/
+# Option B: Or copy the folder
+cp -r cloudwatch-helper /path/to/cloudwatch-helper
 ```
 
+### Step 2: Install uv (if not already installed)
+
+```bash
+# macOS/Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Or using pip
+pip install uv
+```
+
+The MCP server will be automatically installed by `uvx` when first loaded - no manual dependency installation needed!
+
+### Step 3: Configure AWS Credentials
+
+```bash
+# Option A: Use AWS CLI
+aws configure
+
+# Option B: Set environment variables
+export AWS_ACCESS_KEY_ID="your-key"
+export AWS_SECRET_ACCESS_KEY="your-secret"
+export AWS_REGION="us-east-1"
+
+# Option C: Use AWS profile
+export AWS_PROFILE="your-profile"
+```
+
+### Step 4: Load the Plugin
+
+```bash
+# Test with --plugin-dir flag
+claude --plugin-dir /path/to/cloudwatch-helper
+
+# Or symlink to local plugins
+ln -s /path/to/cloudwatch-helper ~/.claude/plugins/cloudwatch-helper
+```
+
+The first time the plugin loads, `uvx` will automatically create an isolated environment and install the dependencies.
+
 ## Components
+
+### MCP Server (Bundled)
+
+The plugin includes a Python-based MCP server that provides:
+
+| Tool | Description |
+|------|-------------|
+| `list_log_groups` | List available CloudWatch log groups, optionally filtered by prefix |
+| `read_logs` | Read and analyze logs with automatic error detection |
+
+Location: `mcp-server/`
 
 ### Commands
 
@@ -86,19 +143,13 @@ cp -r cloudwatch-helper /your-project/.claude-plugin/
 "What's the filter pattern syntax for CloudWatch?"
 ```
 
-## How It Works
-
-1. **Commands** provide structured workflows for common tasks
-2. **Agent** triggers automatically when you describe issues or ask about logs
-3. **Skill** provides knowledge about error patterns and troubleshooting techniques
-4. All components use the CloudWatch MCP server to query your actual logs
-
 ## File Structure
 
 ```
 cloudwatch-helper/
 ├── .claude-plugin/
 │   └── plugin.json           # Plugin manifest
+├── .mcp.json                 # MCP server configuration
 ├── agents/
 │   └── log-troubleshooter.md # Autonomous troubleshooting agent
 ├── commands/
@@ -109,8 +160,39 @@ cloudwatch-helper/
 │       ├── SKILL.md          # Core troubleshooting knowledge
 │       └── references/
 │           └── error-patterns.md  # Comprehensive error catalog
+├── mcp-server/               # Bundled MCP server
+│   ├── src/
+│   │   └── cloudwatch_troubleshooter/
+│   │       ├── __init__.py
+│   │       ├── mcp_server.py     # MCP server implementation
+│   │       ├── aws_client.py     # AWS CloudWatch client
+│   │       └── log_parser.py     # Error detection logic
+│   ├── pyproject.toml
+│   └── requirements.txt
 └── README.md
 ```
+
+## How It Works
+
+1. **MCP Server** connects to AWS CloudWatch using your credentials
+2. **Commands** provide structured workflows using the MCP tools
+3. **Agent** triggers automatically when you describe issues
+4. **Skill** provides knowledge about error patterns and techniques
+
+The MCP server automatically:
+- Detects errors, exceptions, and issues in logs
+- Categorizes by severity (FATAL, ERROR, WARNING)
+- Identifies common patterns (timeouts, connection failures, etc.)
+- Caches log group lists for 5 minutes to reduce API calls
+
+## Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `AWS_PROFILE` | AWS profile name | `default` |
+| `AWS_REGION` | AWS region | `us-east-1` |
+| `AWS_ACCESS_KEY_ID` | AWS access key | (from credentials file) |
+| `AWS_SECRET_ACCESS_KEY` | AWS secret key | (from credentials file) |
 
 ## Troubleshooting
 
@@ -119,18 +201,45 @@ cloudwatch-helper/
 - Check that `.claude-plugin/plugin.json` exists
 - Restart Claude Code
 
+### MCP server not starting
+- Ensure Python 3.10+ is installed: `python --version`
+- Ensure uv is installed: `uvx --version`
+- Check Claude Code logs for MCP server errors
+- Try running standalone: `uvx --from ./mcp-server cloudwatch-troubleshooter`
+
+### AWS connection errors
+- Verify credentials: `aws sts get-caller-identity`
+- Check region: `echo $AWS_REGION`
+- Ensure IAM permissions for CloudWatch Logs
+
 ### Commands not appearing
 - Run `/help` to see available commands
-- Ensure plugin is in the plugins directory
+- Check `/mcp` to verify MCP server is connected
 
 ### Agent not triggering
 - Use explicit phrases like "check the logs" or "debug this error"
 - Try asking "Why is [service] failing?"
 
-### MCP tools not working
-- Verify `cloudwatch-troubleshooter` MCP server is configured
-- Check AWS credentials are available
-- Ensure you have CloudWatch Logs read permissions
+## Development
+
+### Testing the MCP Server Standalone
+
+```bash
+# Test with uvx (recommended)
+uvx --from ./mcp-server cloudwatch-troubleshooter
+
+# Or if you want to install it locally for development
+cd mcp-server
+pip install -e .
+cloudwatch-troubleshooter
+```
+
+### Running Tests
+
+```bash
+# Test AWS connection
+python -c "from cloudwatch_troubleshooter.aws_client import CloudWatchClient; print(CloudWatchClient().test_connection())"
+```
 
 ## License
 

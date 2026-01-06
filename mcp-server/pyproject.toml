@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloudwatch-troubleshooter"
+version = "0.1.0"
+description = "MCP server for AWS CloudWatch log troubleshooting"
+requires-python = ">=3.10"
+dependencies = [
+    "boto3>=1.34.0",
+    "mcp>=1.0.0",
+]
+
+[project.scripts]
+cloudwatch-troubleshooter = "cloudwatch_troubleshooter.mcp_server:run"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
