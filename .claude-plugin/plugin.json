@@ -1,0 +1,9 @@
+{
+  "name": "cloudwatch-helper",
+  "version": "0.1.0",
+  "description": "CloudWatch log analysis and troubleshooting assistant for application developers",
+  "author": {
+    "name": "luisom"
+  },
+  "keywords": ["aws", "cloudwatch", "logs", "troubleshooting", "debugging"]
+}
